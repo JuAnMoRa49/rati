@@ -1,0 +1,206 @@
+---
+import DashboardLayout from "@/layouts/DashboardLayout.astro";
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+} from "@/components/starwind/card";
+import { Button } from "@/components/starwind/button";
+import {
+  InputGroup,
+  InputGroupInput,
+  InputGroupAddon,
+} from "@/components/starwind/input-group";
+import { Pagination } from "@/components/starwind/pagination";
+import {
+  Table,
+  TableHeader,
+  TableHead,
+  TableBody,
+  TableRow,
+  TableCell,
+  TableCaption,
+  TableFoot,
+} from "@/components/starwind/table";
+import { Badge } from "@/components/starwind/badge";
+import Search from "@tabler/icons/outline/search.svg";
+
+import { createServerClient } from "@/lib/supabase";
+
+const supabase = createServerClient();
+const { data: products } = await supabase
+  .from("products")
+  .select("*, categories:category_id(name)");
+
+const resumen = {
+  totalProductos: products.length,
+  activos: products.filter((p) => p.active === true).length,
+  stockBajo: products.filter(
+    (p) => p.track_inventory && p.current_stock <= p.min_stock,
+  ).length,
+  valorInventario: products.reduce(
+    (acc, p) => acc + (p.avg_cost || 0) * (p.current_stock || 0),
+    0,
+  ),
+};
+---
+
+<DashboardLayout pageTitle="Productos">
+  <!-- KPIs en fila horizontal -->
+  <div class="grid grid-cols-4 gap-4 mb-6">
+    <Card>
+      <CardHeader>
+        <CardTitle>Total productos</CardTitle>
+        <CardDescription>Registrados en el sistema</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <p class="text-3xl font-bold">{resumen.totalProductos}</p>
+      </CardContent>
+    </Card>
+    <Card>
+      <CardHeader>
+        <CardTitle>Activos</CardTitle>
+        <CardDescription>Productos en venta</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <p class="text-3xl font-bold">{resumen.activos}</p>
+      </CardContent>
+    </Card>
+    <Card>
+      <CardHeader>
+        <CardTitle>Stock bajo</CardTitle>
+        <CardDescription>Por debajo del mínimo</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <p class="text-3xl font-bold">{resumen.stockBajo}</p>
+      </CardContent>
+    </Card>
+    <Card>
+      <CardHeader>
+        <CardTitle>Valor inventario</CardTitle>
+        <CardDescription>Valor total estimado</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <p class="text-3xl font-bold">
+          ${resumen.valorInventario.toLocaleString()}
+        </p>
+      </CardContent>
+    </Card>
+  </div>
+
+  <!-- Barra de herramientas -->
+  <div class="flex justify-between items-center mb-4">
+    <InputGroup class="relative w-64">
+      <InputGroupInput placeholder="Buscar productos..." />
+      <InputGroupAddon>
+        <Search />
+      </InputGroupAddon>
+    </InputGroup>
+    <Button class="bg-blue-600 hover:bg-blue-700 text-white">
+      + Nuevo producto
+    </Button>
+  </div>
+
+  <!-- Tabla de productos -->
+  <Card>
+    <CardHeader>
+      <CardTitle>Listado de productos</CardTitle>
+      <CardDescription>
+        Gestiona tus productos, actualiza precios y controla el inventario.
+      </CardDescription>
+    </CardHeader>
+    <CardContent>
+      {
+        products.length > 0 ? (
+          <Table class="rounded-lg overflow-hidden">
+            <TableHeader class="bg-gray-100">
+              <TableRow>
+                <TableHead>SKU</TableHead>
+                <TableHead>Nombre</TableHead>
+                <TableHead>Precio</TableHead>
+                <TableHead>Stock</TableHead>
+                <TableHead>Categoría</TableHead>
+                <TableHead>Estado</TableHead>
+                <TableHead class="text-right">Acción</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {products.map((product) => (
+                <TableRow>
+                  <TableCell class="font-medium">{product.sku}</TableCell>
+                  <TableCell>{product.name}</TableCell>
+                  <TableCell>
+                    ${product.base_selling_price?.toLocaleString()}
+                  </TableCell>
+                  <TableCell>
+                    {product.track_inventory ? (
+                      <Badge
+                        variant={
+                          product.current_stock <= 0
+                            ? "error"
+                            : product.current_stock <= product.min_stock
+                              ? "warning"
+                              : "success"
+                        }
+                        size="sm"
+                      >
+                        {product.current_stock}
+                      </Badge>
+                    ) : (
+                      <Badge variant="ghost" size="sm">
+                        —
+                      </Badge>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {product.categories?.name || "Sin categoría"}
+                  </TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={product.active ? "success" : "error"}
+                      size="sm"
+                    >
+                      {product.active ? "Activo" : "Inactivo"}
+                    </Badge>
+                  </TableCell>
+                  <TableCell class="text-right">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      class="text-blue-600 hover:underline"
+                    >
+                      Ver
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+            <TableFoot>
+              <TableRow>
+                <TableCell colspan="6">Total productos</TableCell>
+                <TableCell class="text-right font-medium">
+                  {products.length}
+                </TableCell>
+              </TableRow>
+            </TableFoot>
+          </Table>
+        ) : (
+          <div class="text-center py-12">
+            <p class="text-gray-500">
+              Aún no hay productos registrados. Comienza agregando tu primer
+              producto.
+            </p>
+            <Button class="mt-4 bg-blue-600 text-white">
+              Agregar producto
+            </Button>
+          </div>
+        )
+      }
+      <div class="mt-4">
+        <Pagination total={products.length} pageSize={10} />
+      </div>
+    </CardContent>
+  </Card>
+</DashboardLayout>

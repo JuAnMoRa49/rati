@@ -12,7 +12,7 @@ const { title, description, image, pageTitle } = Astro.props;
     <main class="bg-background flex flex-1 flex-col">
       <header class="flex h-12 shrink-0 items-center gap-2 border-b px-4">
         <SidebarTrigger />
-        <span class="text-muted-foreground text-sm">{pageTitle}</span>
+        <span class="text-muted-foreground font-bold text-sm">{pageTitle}</span>
       </header>
       <div class="flex-1 p-6 flex flex-col gap-6">
         <slot />

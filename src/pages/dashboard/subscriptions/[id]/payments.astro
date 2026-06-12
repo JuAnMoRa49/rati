@@ -1,0 +1,195 @@
+---
+import DashboardLayout from "@/layouts/DashboardLayout.astro";
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+} from "@/components/starwind/card";
+import { Button } from "@/components/starwind/button";
+import {
+  Table,
+  TableHeader,
+  TableHead,
+  TableBody,
+  TableRow,
+  TableCell,
+  TableFoot,
+} from "@/components/starwind/table";
+import { Badge } from "@/components/starwind/badge";
+import { createServerClient } from "@/lib/supabase";
+
+const { id } = Astro.params; // ID de la suscripción
+const supabase = createServerClient();
+
+// Obtener datos de la suscripción
+const { data: subscription } = await supabase
+  .from("customer_subscriptions")
+  .select(
+    "*, customers:customer_id(first_name, last_name, company_name), services:service_id(name)",
+  )
+  .eq("id", id)
+  .single();
+
+// Obtener pagos de la suscripción
+const { data: payments } = await supabase
+  .from("subscription_payments")
+  .select("*")
+  .eq("subscription_id", id)
+  .order("payment_date", { ascending: false });
+
+// Calcular total pagado y restante (si la suscripción tiene precio acordado)
+const totalPagado = payments?.reduce((sum, p) => sum + (p.amount || 0), 0) || 0;
+const precioAcordado = subscription?.price_agreed || 0;
+// Esto es simplificado: si es una suscripción recurrente, el total esperado puede ser el precio por el número de ciclos; aquí asumo un solo pago. Ajusta según tu lógica de negocio.
+const restante = Math.max(precioAcordado - totalPagado, 0);
+
+const clienteNombre = subscription?.customers
+  ? subscription.customers.company_name ||
+    `${subscription.customers.first_name || ""} ${subscription.customers.last_name || ""}`.trim()
+  : "—";
+---
+
+<DashboardLayout pageTitle={`Pagos de suscripción`}>
+  <!-- Encabezado de la suscripción -->
+  <div class="grid grid-cols-2 gap-4 mb-6">
+    <Card>
+      <CardHeader>
+        <CardTitle>Detalles de suscripción</CardTitle>
+        <CardDescription>Información del contrato</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <dl class="space-y-2 text-sm">
+          <div><span class="font-medium">Cliente:</span> {clienteNombre}</div>
+          <div>
+            <span class="font-medium">Servicio:</span>
+            {subscription?.services?.name || "—"}
+          </div>
+          <div>
+            <span class="font-medium">Vigencia:</span>{" "}
+            {new Date(subscription.start_date).toLocaleDateString()} –{" "}
+            {
+              subscription.end_date
+                ? new Date(subscription.end_date).toLocaleDateString()
+                : "Indefinido"
+            }
+          </div>
+          <div class="capitalize">
+            <span class="font-medium">Ciclo:</span>
+            {subscription.billing_cycle || "—"}
+          </div>
+          <div>
+            <span class="font-medium">Precio acordado:</span> ${
+              precioAcordado.toLocaleString()
+            }
+          </div>
+        </dl>
+      </CardContent>
+    </Card>
+    <Card>
+      <CardHeader>
+        <CardTitle>Resumen de pagos</CardTitle>
+        <CardDescription>Seguimiento financiero</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div class="grid grid-cols-3 gap-4 text-center">
+          <div>
+            <p class="text-2xl font-bold">{payments?.length || 0}</p>
+            <p class="text-sm text-gray-600">Pagos realizados</p>
+          </div>
+          <div>
+            <p class="text-2xl font-bold">${totalPagado.toLocaleString()}</p>
+            <p class="text-sm text-gray-600">Total pagado</p>
+          </div>
+          <div>
+            <p class="text-2xl font-bold">${restante.toLocaleString()}</p>
+            <p class="text-sm text-gray-600">Saldo pendiente</p>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  </div>
+
+  <!-- Tabla de pagos -->
+  <Card>
+    <CardHeader>
+      <div class="flex justify-between items-center">
+        <div>
+          <CardTitle>Historial de pagos</CardTitle>
+          <CardDescription
+            >Todos los movimientos registrados para esta suscripción.</CardDescription
+          >
+        </div>
+        <Button class="bg-blue-600 hover:bg-blue-700 text-white"
+          >Registrar pago</Button
+        >
+      </div>
+    </CardHeader>
+    <CardContent>
+      {
+        payments && payments.length > 0 ? (
+          <Table class="rounded-lg overflow-hidden">
+            <TableHeader class="bg-gray-100">
+              <TableRow>
+                <TableHead>Fecha</TableHead>
+                <TableHead>Monto</TableHead>
+                <TableHead>Método</TableHead>
+                <TableHead>Estado</TableHead>
+                <TableHead>Referencia</TableHead>
+                <TableHead>Notas</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {payments.map((p) => (
+                <TableRow>
+                  <TableCell>
+                    {new Date(p.payment_date).toLocaleDateString()}
+                  </TableCell>
+                  <TableCell>${p.amount.toLocaleString()}</TableCell>
+                  <TableCell class="capitalize">{p.method || "—"}</TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={
+                        p.status === "completed"
+                          ? "success"
+                          : p.status === "pending"
+                            ? "warning"
+                            : "error"
+                      }
+                      size="sm"
+                    >
+                      {p.status === "completed"
+                        ? "Completado"
+                        : p.status === "pending"
+                          ? "Pendiente"
+                          : "Fallido"}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>{p.reference || "—"}</TableCell>
+                  <TableCell>{p.notes || "—"}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+            <TableFoot>
+              <TableRow>
+                <TableCell colspan="6">
+                  Total pagado: ${totalPagado.toLocaleString()}
+                </TableCell>
+              </TableRow>
+            </TableFoot>
+          </Table>
+        ) : (
+          <div class="text-center py-12">
+            <p class="text-gray-500">
+              No se han registrado pagos para esta suscripción.
+            </p>
+            <Button class="mt-4 bg-blue-600 text-white">
+              Registrar primer pago
+            </Button>
+          </div>
+        )
+      }
+    </CardContent>
+  </Card>
+</DashboardLayout>

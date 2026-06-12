@@ -1,0 +1,229 @@
+---
+import DashboardLayout from "@/layouts/DashboardLayout.astro";
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+} from "@/components/starwind/card";
+import { Button } from "@/components/starwind/button";
+import {
+  InputGroup,
+  InputGroupInput,
+  InputGroupAddon,
+} from "@/components/starwind/input-group";
+import { Pagination } from "@/components/starwind/pagination";
+import {
+  Table,
+  TableHeader,
+  TableHead,
+  TableBody,
+  TableRow,
+  TableCell,
+  TableFoot,
+} from "@/components/starwind/table";
+import { Badge } from "@/components/starwind/badge";
+import Search from "@tabler/icons/outline/search.svg";
+
+import { createServerClient } from "@/lib/supabase";
+
+const supabase = createServerClient();
+const { data: subscriptions } = await supabase
+  .from("customer_subscriptions")
+  .select(
+    "*, customers:customer_id(first_name, last_name, company_name), services:service_id(name)",
+  );
+
+const today = new Date();
+
+// KPIs
+const resumen = {
+  total: subscriptions.length,
+  activas: subscriptions.filter((s) => s.status === "active").length,
+  porVencer: subscriptions.filter((s) => {
+    if (!s.end_date) return false;
+    const end = new Date(s.end_date);
+    const diff = (end.getTime() - today.getTime()) / (1000 * 3600 * 24);
+    return s.status === "active" && diff >= 0 && diff <= 30;
+  }).length,
+  vencidas: subscriptions.filter((s) => {
+    if (!s.end_date) return false;
+    const end = new Date(s.end_date);
+    return s.status === "active" && end < today;
+  }).length,
+};
+---
+
+<DashboardLayout pageTitle="Suscripciones">
+  <!-- KPIs -->
+  <div class="grid grid-cols-4 gap-4 mb-6">
+    <Card>
+      <CardHeader>
+        <CardTitle>Total suscripciones</CardTitle>
+        <CardDescription>Registradas en el sistema</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <p class="text-3xl font-bold">{resumen.total}</p>
+      </CardContent>
+    </Card>
+    <Card>
+      <CardHeader>
+        <CardTitle>Activas</CardTitle>
+        <CardDescription>Suscripciones vigentes</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <p class="text-3xl font-bold">{resumen.activas}</p>
+      </CardContent>
+    </Card>
+    <Card>
+      <CardHeader>
+        <CardTitle>Por vencer</CardTitle>
+        <CardDescription>Próximos 30 días</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <p class="text-3xl font-bold">{resumen.porVencer}</p>
+      </CardContent>
+    </Card>
+    <Card>
+      <CardHeader>
+        <CardTitle>Vencidas</CardTitle>
+        <CardDescription>Finalizaron sin renovar</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <p class="text-3xl font-bold">{resumen.vencidas}</p>
+      </CardContent>
+    </Card>
+  </div>
+
+  <!-- Barra de herramientas -->
+  <div class="flex justify-between items-center mb-4">
+    <InputGroup class="relative w-64">
+      <InputGroupInput placeholder="Buscar suscripciones..." />
+      <InputGroupAddon>
+        <Search />
+      </InputGroupAddon>
+    </InputGroup>
+    <Button class="bg-blue-600 hover:bg-blue-700 text-white">
+      + Nueva suscripción
+    </Button>
+  </div>
+
+  <!-- Tabla de suscripciones -->
+  <Card>
+    <CardHeader>
+      <CardTitle>Listado de suscripciones</CardTitle>
+      <CardDescription>
+        Administra las suscripciones de servicios de tus clientes, renueva o
+        cancela.
+      </CardDescription>
+    </CardHeader>
+    <CardContent>
+      {
+        subscriptions.length > 0 ? (
+          <Table class="rounded-lg overflow-hidden">
+            <TableHeader class="bg-gray-100">
+              <TableRow>
+                <TableHead>Cliente</TableHead>
+                <TableHead>Servicio</TableHead>
+                <TableHead>Inicio</TableHead>
+                <TableHead>Fin</TableHead>
+                <TableHead>Ciclo</TableHead>
+                <TableHead>Precio</TableHead>
+                <TableHead>Estado</TableHead>
+                <TableHead class="text-right">Acción</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {subscriptions.map((sub) => {
+                const clienteNombre =
+                  sub.customers?.company_name ||
+                  `${sub.customers?.first_name || ""} ${sub.customers?.last_name || ""}`.trim() ||
+                  "—";
+                const estado = sub.status;
+                const endDate = sub.end_date ? new Date(sub.end_date) : null;
+                const vencida =
+                  endDate && endDate < today && estado === "active";
+                return (
+                  <TableRow>
+                    <TableCell class="font-medium">{clienteNombre}</TableCell>
+                    <TableCell>{sub.services?.name || "—"}</TableCell>
+                    <TableCell>
+                      {new Date(sub.start_date).toLocaleDateString()}
+                    </TableCell>
+                    <TableCell>
+                      {endDate ? endDate.toLocaleDateString() : "Indefinido"}
+                    </TableCell>
+                    <TableCell class="capitalize">
+                      {sub.billing_cycle || "—"}
+                    </TableCell>
+                    <TableCell>
+                      ${(sub.price_agreed || 0).toLocaleString()}
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={
+                          estado === "active" && !vencida
+                            ? "success"
+                            : estado === "paused"
+                              ? "warning"
+                              : estado === "cancelled" || estado === "completed"
+                                ? "ghost"
+                                : vencida
+                                  ? "error"
+                                  : "default"
+                        }
+                        size="sm"
+                      >
+                        {estado === "active" && vencida
+                          ? "Vencida"
+                          : estado === "active"
+                            ? "Activa"
+                            : estado === "paused"
+                              ? "Pausada"
+                              : estado === "cancelled"
+                                ? "Cancelada"
+                                : estado === "completed"
+                                  ? "Completada"
+                                  : estado}
+                      </Badge>
+                    </TableCell>
+                    <TableCell class="text-right">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        class="text-blue-600 hover:underline"
+                      >
+                        Ver
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+            <TableFoot>
+              <TableRow>
+                <TableCell colspan="7">Total suscripciones</TableCell>
+                <TableCell class="text-right font-medium">
+                  {subscriptions.length}
+                </TableCell>
+              </TableRow>
+            </TableFoot>
+          </Table>
+        ) : (
+          <div class="text-center py-12">
+            <p class="text-gray-500">
+              Aún no hay suscripciones registradas. Comienza creando una.
+            </p>
+            <Button class="mt-4 bg-blue-600 text-white">
+              Nueva suscripción
+            </Button>
+          </div>
+        )
+      }
+      <div class="mt-4">
+        <Pagination total={subscriptions.length} pageSize={10} />
+      </div>
+    </CardContent>
+  </Card>
+</DashboardLayout>

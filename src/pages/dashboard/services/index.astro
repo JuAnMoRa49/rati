@@ -1,0 +1,205 @@
+---
+import DashboardLayout from "@/layouts/DashboardLayout.astro";
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+} from "@/components/starwind/card";
+import { Button } from "@/components/starwind/button";
+import {
+  InputGroup,
+  InputGroupInput,
+  InputGroupAddon,
+} from "@/components/starwind/input-group";
+import { Pagination } from "@/components/starwind/pagination";
+import {
+  Table,
+  TableHeader,
+  TableHead,
+  TableBody,
+  TableRow,
+  TableCell,
+  TableCaption,
+  TableFoot,
+} from "@/components/starwind/table";
+import { Badge } from "@/components/starwind/badge";
+import Search from "@tabler/icons/outline/search.svg";
+
+import { createServerClient } from "@/lib/supabase";
+
+const supabase = createServerClient();
+const { data: services } = await supabase
+  .from("services")
+  .select("*, service_categories:category_id(name)");
+
+// KPIs
+const resumen = {
+  totalServicios: services.length,
+  activos: services.filter((s) => s.status === "active").length,
+  precioPromedio:
+    services.length > 0
+      ? Math.round(
+          services.reduce((acc, s) => acc + (s.base_selling_price || 0), 0) /
+            services.length,
+        )
+      : 0,
+  duracionPromedio:
+    services.filter((s) => s.estimated_duration_minutes).length > 0
+      ? Math.round(
+          services
+            .filter((s) => s.estimated_duration_minutes)
+            .reduce((acc, s) => acc + s.estimated_duration_minutes, 0) /
+            services.filter((s) => s.estimated_duration_minutes).length,
+        )
+      : 0,
+};
+---
+
+<DashboardLayout pageTitle="Servicios">
+  <!-- KPIs en fila horizontal -->
+  <div class="grid grid-cols-4 gap-4 mb-6">
+    <Card>
+      <CardHeader>
+        <CardTitle>Total servicios</CardTitle>
+        <CardDescription>Registrados en el sistema</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <p class="text-3xl font-bold">{resumen.totalServicios}</p>
+      </CardContent>
+    </Card>
+    <Card>
+      <CardHeader>
+        <CardTitle>Activos</CardTitle>
+        <CardDescription>Servicios disponibles</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <p class="text-3xl font-bold">{resumen.activos}</p>
+      </CardContent>
+    </Card>
+    <Card>
+      <CardHeader>
+        <CardTitle>Precio promedio</CardTitle>
+        <CardDescription>Precio base de los servicios</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <p class="text-3xl font-bold">
+          ${resumen.precioPromedio.toLocaleString()}
+        </p>
+      </CardContent>
+    </Card>
+    <Card>
+      <CardHeader>
+        <CardTitle>Duración promedio</CardTitle>
+        <CardDescription>En minutos</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <p class="text-3xl font-bold">
+          {resumen.duracionPromedio} min
+        </p>
+      </CardContent>
+    </Card>
+  </div>
+
+  <!-- Barra de herramientas -->
+  <div class="flex justify-between items-center mb-4">
+    <InputGroup class="relative w-64">
+      <InputGroupInput placeholder="Buscar servicios..." />
+      <InputGroupAddon>
+        <Search />
+      </InputGroupAddon>
+    </InputGroup>
+    <Button class="bg-blue-600 hover:bg-blue-700 text-white">
+      + Nuevo servicio
+    </Button>
+  </div>
+
+  <!-- Tabla de servicios -->
+  <Card>
+    <CardHeader>
+      <CardTitle>Listado de servicios</CardTitle>
+      <CardDescription>
+        Gestiona tus servicios, actualiza precios y administra la oferta.
+      </CardDescription>
+    </CardHeader>
+    <CardContent>
+      {
+        services.length > 0 ? (
+          <Table class="rounded-lg overflow-hidden">
+            <TableHeader class="bg-gray-100">
+              <TableRow>
+                <TableHead>SKU</TableHead>
+                <TableHead>Nombre</TableHead>
+                <TableHead>Precio</TableHead>
+                <TableHead>Duración</TableHead>
+                <TableHead>Categoría</TableHead>
+                <TableHead>Estado</TableHead>
+                <TableHead class="text-right">Acción</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {services.map((service) => (
+                <TableRow>
+                  <TableCell class="font-medium">{service.sku}</TableCell>
+                  <TableCell>{service.name}</TableCell>
+                  <TableCell>
+                    ${service.base_selling_price?.toLocaleString()}
+                  </TableCell>
+                  <TableCell>
+                    {service.estimated_duration_minutes
+                      ? `${service.estimated_duration_minutes} min`
+                      : "—"}
+                  </TableCell>
+                  <TableCell>
+                    {service.service_categories?.name || "Sin categoría"}
+                  </TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={
+                        service.status === "active" ? "success" : "error"
+                      }
+                      size="sm"
+                    >
+                      {service.status === "active" ? "Activo" : "Inactivo"}
+                    </Badge>
+                  </TableCell>
+                  <TableCell class="text-right">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      class="text-blue-600 hover:underline"
+                    >
+                      Ver
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+            <TableFoot>
+              <TableRow>
+                <TableCell colspan="6">Total servicios</TableCell>
+                <TableCell class="text-right font-medium">
+                  {services.length}
+                </TableCell>
+              </TableRow>
+            </TableFoot>
+          </Table>
+        ) : (
+          <div class="text-center py-12">
+            <p class="text-gray-500">
+              Aún no hay servicios registrados. Comienza agregando tu primer
+              servicio.
+            </p>
+            <Button class="mt-4 bg-blue-600 text-white">
+              Agregar servicio
+            </Button>
+          </div>
+        )
+      }
+      <div class="mt-4">
+        <Pagination total={services.length} pageSize={10} />
+      </div>
+    </CardContent>
+  </Card>
+</DashboardLayout>

@@ -79,6 +79,10 @@
     {
       "name": "input-group",
       "version": "1.0.1"
+    },
+    {
+      "name": "badge",
+      "version": "1.4.3"
     }
   ]
 }
