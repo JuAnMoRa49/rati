@@ -1,0 +1,12 @@
+---
+import GeneralLayout from "./GeneralLayout.astro";
+import { Sidebar } from "@/components/starwind/sidebar";
+
+const { title, description, image } = Astro.props;
+---
+
+<GeneralLayout title={title} description={description} image={image}>
+  <Sidebar />
+  <h1>Dashboard Layout</h1>
+  <slot />
+</GeneralLayout>
