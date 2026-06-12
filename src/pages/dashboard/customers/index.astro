@@ -1,0 +1,186 @@
+---
+import DashboardLayout from "@/layouts/DashboardLayout.astro";
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+} from "@/components/starwind/card";
+import { Button } from "@/components/starwind/button";
+import {
+  InputGroup,
+  InputGroupInput,
+  InputGroupAddon,
+} from "@/components/starwind/input-group";
+import { Pagination } from "@/components/starwind/pagination";
+import {
+  Table,
+  TableHeader,
+  TableHead,
+  TableBody,
+  TableRow,
+  TableCell,
+  TableCaption,
+  TableFoot,
+} from "@/components/starwind/table";
+import Search from "@tabler/icons/outline/search.svg";
+
+import { createServerClient } from "@/lib/supabase";
+
+const supabase = createServerClient();
+const { data: customers } = await supabase.from("customers").select();
+
+// KPIs con los campos reales
+const resumen = {
+  totalClientes: customers.length,
+  activos: customers.filter((c) => c.status === "active").length,
+  tipoVIP: customers.filter((c) => c.customer_type === "VIP").length,
+  creditoPromedio: Math.round(
+    customers.reduce((acc, c) => acc + (c.credit_limit || 0), 0) /
+      customers.length,
+  ),
+};
+---
+
+<DashboardLayout pageTitle="Clientes">
+  <!-- KPIs -->
+  <div class="grid grid-cols-4 gap-4 mb-6">
+    <Card>
+      <CardHeader>
+        <CardTitle>Total clientes</CardTitle>
+        <CardDescription>Registrados en el sistema</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <p class="text-3xl font-bold">{resumen.totalClientes}</p>
+      </CardContent>
+    </Card>
+    <Card>
+      <CardHeader>
+        <CardTitle>Activos</CardTitle>
+        <CardDescription>Clientes activos actualmente</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <p class="text-3xl font-bold">{resumen.activos}</p>
+      </CardContent>
+    </Card>
+    <Card>
+      <CardHeader>
+        <CardTitle>VIP</CardTitle>
+        <CardDescription>Clientes de alto valor</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <p class="text-3xl font-bold">{resumen.tipoVIP}</p>
+      </CardContent>
+    </Card>
+    <Card>
+      <CardHeader>
+        <CardTitle>Crédito promedio</CardTitle>
+        <CardDescription>Límite de crédito asignado</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <p class="text-3xl font-bold">
+          ${resumen.creditoPromedio.toLocaleString()}
+        </p>
+      </CardContent>
+    </Card>
+  </div>
+
+  <!-- Barra de herramientas -->
+  <div class="flex justify-between items-center mb-4">
+    <InputGroup class="relative w-64">
+      <InputGroupInput placeholder="Buscar clientes..." />
+      <InputGroupAddon>
+        <Search />
+      </InputGroupAddon>
+    </InputGroup>
+    <Button class="bg-blue-600 hover:bg-blue-700 text-white">
+      + Nuevo cliente
+    </Button>
+  </div>
+
+  <!-- Tabla de clientes -->
+  <Card>
+    <CardHeader>
+      <CardTitle>Listado de clientes</CardTitle>
+      <CardDescription>
+        Gestiona tus clientes, edita su información y consulta su historial.
+      </CardDescription>
+    </CardHeader>
+    <CardContent>
+      {
+        customers.length > 0 ? (
+          <Table class="rounded-lg overflow-hidden">
+            <TableHeader class="bg-gray-100">
+              <TableRow>
+                <TableHead>Nombre / Razón social</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Teléfono</TableHead>
+                <TableHead>Tipo</TableHead>
+                <TableHead>Estado</TableHead>
+                <TableHead class="text-right">Acción</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {customers.map((customer) => (
+                <TableRow>
+                  <TableCell class="font-medium">
+                    {customer.company_name ||
+                      `${customer.first_name} ${customer.last_name}`}
+                  </TableCell>
+
+                  <TableCell>{customer.email || "—"}</TableCell>
+                  <TableCell>{customer.phone || "—"}</TableCell>
+                  <TableCell class="capitalize">
+                    {customer.customer_type}
+                  </TableCell>
+
+                  <TableCell>
+                    <span
+                      class={`px-2 py-1 rounded-full text-xs ${
+                        customer.status === "active"
+                          ? "bg-green-100 text-green-800"
+                          : "bg-red-100 text-red-800"
+                      }`}
+                    >
+                      {customer.status === "active" ? "Activo" : "Inactivo"}
+                    </span>
+                  </TableCell>
+                  <TableCell class="text-right">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      class="text-blue-600 hover:underline"
+                    >
+                      Ver
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+            <TableFoot>
+              <TableRow>
+                <TableCell colspan="5">Total clientes</TableCell>
+                <TableCell class="text-right font-medium">
+                  {customers.length}
+                </TableCell>
+              </TableRow>
+            </TableFoot>
+          </Table>
+        ) : (
+          <div class="text-center py-12">
+            <p class="text-gray-500">
+              Aún no hay clientes registrados. Comienza agregando tu primer
+              cliente.
+            </p>
+            <Button class="mt-4 bg-blue-600 text-white">Agregar cliente</Button>
+          </div>
+        )
+      }
+      <!-- Paginación con componente Starwind -->
+      <div class="mt-4">
+        <Pagination total={customers.length} pageSize={10} />
+      </div>
+    </CardContent>
+  </Card>
+</DashboardLayout>

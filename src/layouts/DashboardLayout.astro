@@ -3,7 +3,7 @@ import GeneralLayout from "./GeneralLayout.astro";
 import SidebarDashboard from "@/components/dashboard/SidebarDashboard.astro";
 import { SidebarTrigger, SidebarProvider } from "@/components/starwind/sidebar";
 
-const { title, description, image } = Astro.props;
+const { title, description, image, pageTitle } = Astro.props;
 ---
 
 <GeneralLayout title={title} description={description} image={image}>
@@ -12,14 +12,10 @@ const { title, description, image } = Astro.props;
     <main class="bg-background flex flex-1 flex-col">
       <header class="flex h-12 shrink-0 items-center gap-2 border-b px-4">
         <SidebarTrigger />
-        <span class="text-muted-foreground text-sm">Main Content</span>
+        <span class="text-muted-foreground text-sm">{pageTitle}</span>
       </header>
-      <div class="flex-1 p-6">
-        <p class="text-muted-foreground text-sm">
-          Use <kbd class="bg-muted rounded px-1.5 py-0.5 text-xs font-medium"
-            >Ctrl+B</kbd
-          > to toggle the sidebar <br /> after clicking in this window.
-        </p>
+      <div class="flex-1 p-6 flex flex-col gap-6">
+        <slot />
       </div>
     </main>
   </SidebarProvider>
