@@ -51,6 +51,18 @@
     {
       "name": "sidebar",
       "version": "1.0.3"
+    },
+    {
+      "name": "collapsible",
+      "version": "1.0.2"
+    },
+    {
+      "name": "avatar",
+      "version": "1.2.3"
+    },
+    {
+      "name": "dropdown",
+      "version": "2.0.0"
     }
   ]
 }
